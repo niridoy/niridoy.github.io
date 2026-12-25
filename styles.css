@@ -220,8 +220,6 @@ a {
 
 header {
   padding: 64px 0 40px;
-
-  border-bottom: 1px solid var(--line);
 }
 
 .particles-canvas {
@@ -521,13 +519,17 @@ h1 {
    ========================================================= */
 
 section {
-  padding: 56px 0;
+  padding: 35px 0;
 
   scroll-margin-top: 64px;
 }
 
 section + section {
   border-top: 1px solid var(--line);
+}
+
+.hide-section-border {
+  border-top: 0 !important;
 }
 
 .head-row {

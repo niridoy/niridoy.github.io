@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  function initParticles() {
+  function initCodeRain() {
     var canvas = document.getElementById('particles-canvas');
 
     if (!canvas || !canvas.getContext) {
@@ -14,336 +14,132 @@
       return;
     }
 
-    var motionQuery = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    );
-
-    var particles = [];
-
+    var motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    var fontSize = 16;
     var width = 0;
     var height = 0;
     var dpr = 1;
-
-    var animationFrame = 0;
+    var columns = [];
+    var frameId = 0;
     var running = false;
+    var lastFrameTime = 0;
+    var ink = '17,17,17';
+    var glyphs = '01{}[]<>/\\|=+-*#';
 
-    var PARTICLE_DENSITY = 8500;
-    var MIN_PARTICLES = 28;
-    var MAX_PARTICLES = 90;
-
-    var CONNECTION_DISTANCE = 135;
-    var CONNECTION_DISTANCE_SQUARED =
-      CONNECTION_DISTANCE * CONNECTION_DISTANCE;
-
-    var SPEED = 0.18;
-
-    var tealRGB = '14,124,107';
-
-    /* ---------------------------------------------
-       Theme color
-    --------------------------------------------- */
-
-    function updateColor() {
-      var color = getComputedStyle(
-        document.documentElement
-      )
-        .getPropertyValue('--teal')
+    function updateInk() {
+      var color = getComputedStyle(document.documentElement)
+        .getPropertyValue('--ink')
         .trim()
         .replace('#', '');
 
       if (/^[0-9a-fA-F]{6}$/.test(color)) {
-        tealRGB =
-          parseInt(color.substring(0, 2), 16) + ',' +
-          parseInt(color.substring(2, 4), 16) + ',' +
-          parseInt(color.substring(4, 6), 16);
+        ink = [
+          parseInt(color.substring(0, 2), 16),
+          parseInt(color.substring(2, 4), 16),
+          parseInt(color.substring(4, 6), 16)
+        ].join(',');
       }
     }
 
-    /* ---------------------------------------------
-       Canvas size
-    --------------------------------------------- */
-
-    function resizeCanvas() {
-      width = Math.max(
-        1,
-        Math.round(window.innerWidth)
-      );
-
-      height = Math.max(
-        1,
-        Math.round(window.innerHeight)
-      );
-
-      dpr = Math.min(
-        window.devicePixelRatio || 1,
-        2
-      );
-
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
-
-      ctx.setTransform(
-        dpr,
-        0,
-        0,
-        dpr,
-        0,
-        0
-      );
-
-      updateColor();
-      createParticles();
-    }
-
-    /* ---------------------------------------------
-       Create particles
-    --------------------------------------------- */
-
-    function createParticles() {
-      var area = Math.max(
-        width * height,
-        1
-      );
-
-      var count = Math.round(
-        area / PARTICLE_DENSITY
-      );
-
-      count = Math.max(
-        MIN_PARTICLES,
-        Math.min(
-          MAX_PARTICLES,
-          count
-        )
-      );
-
-      particles = [];
+    function createColumns() {
+      var count = Math.min(Math.ceil(width / fontSize), 180);
+      columns = [];
 
       for (var i = 0; i < count; i++) {
-        particles.push({
-          x: Math.random() * width,
+        columns.push({
+          x: i * fontSize,
           y: Math.random() * height,
-
-          vx:
-            (Math.random() - 0.5) *
-            SPEED,
-
-          vy:
-            (Math.random() - 0.5) *
-            SPEED,
-
-          radius:
-            0.8 +
-            Math.random() * 1.4
+          speed: 28 + Math.random() * 48,
+          length: 8 + Math.floor(Math.random() * 14),
+          tick: 0
         });
       }
     }
 
-    /* ---------------------------------------------
-       Update particle positions
-    --------------------------------------------- */
+    function resizeCanvas() {
+      width = Math.max(1, window.innerWidth);
+      height = Math.max(1, window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
-    function updateParticles() {
-      for (var i = 0; i < particles.length; i++) {
-        var particle = particles[i];
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
 
-        particle.x += particle.vx;
-        particle.y += particle.vy;
-
-        if (particle.x <= 0) {
-          particle.x = 0;
-          particle.vx =
-            Math.abs(particle.vx);
-        }
-
-        if (particle.x >= width) {
-          particle.x = width;
-          particle.vx =
-            -Math.abs(particle.vx);
-        }
-
-        if (particle.y <= 0) {
-          particle.y = 0;
-          particle.vy =
-            Math.abs(particle.vy);
-        }
-
-        if (particle.y >= height) {
-          particle.y = height;
-          particle.vy =
-            -Math.abs(particle.vy);
-        }
-      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      updateInk();
+      createColumns();
+      drawFrame(0, false);
     }
 
-    /* ---------------------------------------------
-       Draw connecting lines
-    --------------------------------------------- */
+    function drawFrame(delta, advance) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = fontSize + 'px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
 
-    function drawConnections() {
-      ctx.lineWidth = 1;
+      columns.forEach(function (column) {
+        if (advance) {
+          column.y += column.speed * delta;
+          column.tick += delta;
 
-      for (
-        var i = 0;
-        i < particles.length;
-        i++
-      ) {
-        var first = particles[i];
+          if (column.tick > 0.12) {
+            column.tick = 0;
+            column.glyph = glyphs.charAt(
+              Math.floor(Math.random() * glyphs.length)
+            );
+          }
 
-        for (
-          var j = i + 1;
-          j < particles.length;
-          j++
-        ) {
-          var second = particles[j];
+          if (column.y - column.length * fontSize > height) {
+            column.y = -Math.random() * height * 0.7;
+            column.length = 8 + Math.floor(Math.random() * 14);
+          }
+        }
 
-          var dx =
-            first.x -
-            second.x;
+        for (var i = 0; i < column.length; i++) {
+          var y = column.y - i * fontSize;
 
-          var dy =
-            first.y -
-            second.y;
-
-          var distanceSquared =
-            dx * dx +
-            dy * dy;
-
-          if (
-            distanceSquared >
-            CONNECTION_DISTANCE_SQUARED
-          ) {
+          if (y < -fontSize || y > height) {
             continue;
           }
 
-          var distance =
-            Math.sqrt(
-              distanceSquared
-            );
+          var opacity = Math.max(0.035, 0.72 * (1 - i / column.length));
+          var glyph = i === 0
+            ? (column.glyph || '0')
+            : glyphs.charAt((i + Math.floor(column.x / fontSize)) % glyphs.length);
 
-          var opacity =
-            (
-              1 -
-              distance /
-              CONNECTION_DISTANCE
-            ) * 0.28;
-
-          ctx.strokeStyle =
-            'rgba(' +
-            tealRGB +
-            ',' +
-            opacity +
-            ')';
-
-          ctx.beginPath();
-
-          ctx.moveTo(
-            first.x,
-            first.y
-          );
-
-          ctx.lineTo(
-            second.x,
-            second.y
-          );
-
-          ctx.stroke();
+          ctx.fillStyle = 'rgba(' + ink + ',' + opacity + ')';
+          ctx.fillText(glyph, column.x + fontSize / 2, y);
         }
-      }
+      });
     }
 
-    /* ---------------------------------------------
-       Draw particles
-    --------------------------------------------- */
-
-    function drawParticles() {
-      ctx.fillStyle =
-        'rgba(' +
-        tealRGB +
-        ',0.55)';
-
-      for (
-        var i = 0;
-        i < particles.length;
-        i++
-      ) {
-        var particle =
-          particles[i];
-
-        ctx.beginPath();
-
-        ctx.arc(
-          particle.x,
-          particle.y,
-          particle.radius,
-          0,
-          Math.PI * 2
-        );
-
-        ctx.fill();
-      }
-    }
-
-    /* ---------------------------------------------
-       Draw frame
-    --------------------------------------------- */
-
-    function draw() {
-      ctx.clearRect(
-        0,
-        0,
-        width,
-        height
-      );
-
-      drawConnections();
-      drawParticles();
-    }
-
-    /* ---------------------------------------------
-       Animation
-    --------------------------------------------- */
-
-    function animate() {
+    function animate(timestamp) {
       if (!running) {
         return;
       }
 
-      ctx.clearRect(
-        0,
-        0,
-        width,
-        height
-      );
+      if (timestamp - lastFrameTime >= 40) {
+        var delta = lastFrameTime
+          ? Math.min((timestamp - lastFrameTime) / 1000, 0.1)
+          : 0;
 
-      updateParticles();
-      drawConnections();
-      drawParticles();
+        lastFrameTime = timestamp;
+        drawFrame(delta, true);
+      }
 
-      animationFrame =
-        requestAnimationFrame(
-          animate
-        );
+      frameId = requestAnimationFrame(animate);
     }
 
     function start() {
-      if (
-        running ||
-        motionQuery.matches ||
-        document.hidden
-      ) {
+      if (running || motionQuery.matches || document.hidden) {
         return;
       }
 
       running = true;
-
-      animationFrame =
-        requestAnimationFrame(
-          animate
-        );
+      lastFrameTime = 0;
+      frameId = requestAnimationFrame(animate);
     }
 
     function stop() {
@@ -352,106 +148,72 @@
       }
 
       running = false;
-
-      if (animationFrame) {
-        cancelAnimationFrame(
-          animationFrame
-        );
-
-        animationFrame = 0;
-      }
+      cancelAnimationFrame(frameId);
+      frameId = 0;
     }
-
-    /* ---------------------------------------------
-       Initial setup
-    --------------------------------------------- */
 
     resizeCanvas();
 
-    if (motionQuery.matches) {
-      draw();
-      return;
+    if (!motionQuery.matches) {
+      start();
     }
 
-    start();
+    window.addEventListener('resize', resizeCanvas, { passive: true });
 
-    /* ---------------------------------------------
-       Resize
-    --------------------------------------------- */
-
-    window.addEventListener(
-      'resize',
-      function () {
-        resizeCanvas();
-
-        if (motionQuery.matches) {
-          draw();
-        }
-      },
-      {
-        passive: true
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        stop();
+      } else {
+        start();
       }
-    );
+    });
 
-    /* ---------------------------------------------
-       Pause when browser tab is hidden
-    --------------------------------------------- */
+    var themeObserver = new MutationObserver(function () {
+      updateInk();
+      drawFrame(0, false);
+    });
 
-    document.addEventListener(
-      'visibilitychange',
-      function () {
-        if (document.hidden) {
-          stop();
-        } else {
-          start();
-        }
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    });
+
+    function handleSystemThemeChange() {
+      var explicitTheme = document.documentElement.getAttribute('data-theme');
+
+      if (explicitTheme === 'light' || explicitTheme === 'dark') {
+        return;
       }
-    );
 
-    /* ---------------------------------------------
-       Reduced motion changes
-    --------------------------------------------- */
+      updateInk();
+      drawFrame(0, false);
+    }
+
+    if (typeof themeQuery.addEventListener === 'function') {
+      themeQuery.addEventListener('change', handleSystemThemeChange);
+    } else if (typeof themeQuery.addListener === 'function') {
+      themeQuery.addListener(handleSystemThemeChange);
+    }
 
     function handleMotionChange(event) {
       if (event.matches) {
         stop();
-        draw();
+        drawFrame(0, false);
       } else {
         start();
       }
     }
 
-    if (
-      typeof motionQuery.addEventListener ===
-      'function'
-    ) {
-      motionQuery.addEventListener(
-        'change',
-        handleMotionChange
-      );
-    } else if (
-      typeof motionQuery.addListener ===
-      'function'
-    ) {
-      motionQuery.addListener(
-        handleMotionChange
-      );
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', handleMotionChange);
+    } else if (typeof motionQuery.addListener === 'function') {
+      motionQuery.addListener(handleMotionChange);
     }
   }
 
-  if (
-    document.readyState ===
-    'loading'
-  ) {
-    document.addEventListener(
-      'DOMContentLoaded',
-      initParticles,
-      {
-        once: true
-      }
-    );
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCodeRain, { once: true });
   } else {
-    initParticles();
+    initCodeRain();
   }
-
 })();

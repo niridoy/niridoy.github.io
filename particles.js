@@ -24,17 +24,17 @@
     var frameId = 0;
     var running = false;
     var lastFrameTime = 0;
-    var ink = '17,17,17';
+    var rainColor = '0,138,53';
     var glyphs = '01{}[]<>/\\|=+-*#';
 
     function updateInk() {
       var color = getComputedStyle(document.documentElement)
-        .getPropertyValue('--ink')
+        .getPropertyValue('--matrix-rain')
         .trim()
         .replace('#', '');
 
       if (/^[0-9a-fA-F]{6}$/.test(color)) {
-        ink = [
+        rainColor = [
           parseInt(color.substring(0, 2), 16),
           parseInt(color.substring(2, 4), 16),
           parseInt(color.substring(4, 6), 16)
@@ -109,7 +109,7 @@
             ? (column.glyph || '0')
             : glyphs.charAt((i + Math.floor(column.x / fontSize)) % glyphs.length);
 
-          ctx.fillStyle = 'rgba(' + ink + ',' + opacity + ')';
+          ctx.fillStyle = 'rgba(' + rainColor + ',' + opacity + ')';
           ctx.fillText(glyph, column.x + fontSize / 2, y);
         }
       });
